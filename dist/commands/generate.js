@@ -8,30 +8,75 @@ const chalk_1 = __importDefault(require("chalk"));
 const ora_1 = __importDefault(require("ora"));
 const fs_extra_1 = __importDefault(require("fs-extra"));
 const path_1 = __importDefault(require("path"));
+const types_1 = require("../types");
+const logger_1 = require("../utils/logger");
+const validator_1 = require("../utils/validator");
+const moderation_service_1 = require("../services/moderation.service");
 async function generateCommand(type, options) {
     const spinner = (0, ora_1.default)(`Generating ${type}...`).start();
     try {
-        const name = options.name || `Generated${type}`;
+        logger_1.logger.info('Generate command initiated', { type, options });
+        // Validate generation type
+        const validTypes = [
+            'component',
+            'hook',
+            'api',
+            'service',
+            'model',
+            'test',
+            'dockerfile',
+            'ci',
+        ];
+        if (!validTypes.includes(type.toLowerCase())) {
+            spinner.fail(chalk_1.default.red(`Unknown generation type: ${type}`));
+            console.log(chalk_1.default.yellow('\nValid types:'));
+            validTypes.forEach((t) => console.log(chalk_1.default.gray(`  • ${t}`)));
+            logger_1.logger.error('Invalid generation type', new Error(`Unknown type: ${type}`));
+            return;
+        }
+        const name = options.name || `Generated${type.charAt(0).toUpperCase() + type.slice(1)}`;
         const outputPath = options.output || process.cwd();
+        // Validate name if provided
+        if (options.name) {
+            const nameValidation = validator_1.Validator.validateProjectName(options.name);
+            if (!nameValidation.valid) {
+                spinner.fail(chalk_1.default.red('Invalid name'));
+                nameValidation.errors.forEach((error) => console.log(chalk_1.default.red(`  • ${error}`)));
+                logger_1.logger.error('Name validation failed', new Error(nameValidation.errors.join(', ')));
+                return;
+            }
+        }
+        // Validate output path
+        if (options.output) {
+            const pathValidation = validator_1.Validator.validateFilePath(options.output);
+            if (!pathValidation.valid) {
+                spinner.fail(chalk_1.default.red('Invalid output path'));
+                pathValidation.errors.forEach((error) => console.log(chalk_1.default.red(`  • ${error}`)));
+                logger_1.logger.error('Output path validation failed', new Error(pathValidation.errors.join(', ')));
+                return;
+            }
+        }
+        // Sanitize name
+        const sanitizedName = validator_1.Validator.sanitizeFileName(name);
         let content;
         switch (type.toLowerCase()) {
             case 'component':
-                content = generateReactComponent(name);
+                content = generateReactComponent(sanitizedName);
                 break;
             case 'api':
-                content = generateAPIEndpoint(name);
+                content = generateAPIEndpoint(sanitizedName);
                 break;
             case 'hook':
-                content = generateReactHook(name);
+                content = generateReactHook(sanitizedName);
                 break;
             case 'service':
-                content = generateService(name);
+                content = generateService(sanitizedName);
                 break;
             case 'model':
-                content = generateModel(name);
+                content = generateModel(sanitizedName);
                 break;
             case 'test':
-                content = generateTest(name);
+                content = generateTest(sanitizedName);
                 break;
             case 'dockerfile':
                 content = generateDockerfile();
@@ -40,24 +85,42 @@ async function generateCommand(type, options) {
                 content = generateCIConfig();
                 break;
             default:
+                // This should never happen due to earlier validation
                 spinner.fail(chalk_1.default.red(`Unknown generation type: ${type}`));
                 return;
+        }
+        // Moderate generated code for safety
+        const moderationResult = moderation_service_1.moderationService.moderateGeneratedCode(content);
+        if (moderationResult.severity && moderationResult.severity === 'high') {
+            console.log(chalk_1.default.yellow(`\n⚠️  Warning: ${moderationResult.reason}`));
+            logger_1.logger.warn('Generated code flagged', { type, reason: moderationResult.reason });
         }
         if (options.dryRun) {
             spinner.succeed(chalk_1.default.green('Dry run - Generated content:'));
             console.log(chalk_1.default.gray('─'.repeat(50)));
             console.log(content);
             console.log(chalk_1.default.gray('─'.repeat(50)));
+            logger_1.logger.debug('Dry run completed', { type, contentLength: content.length });
             return;
         }
-        const fileName = getFileName(type, name);
+        const fileName = getFileName(type, sanitizedName);
         const filePath = path_1.default.join(outputPath, fileName);
+        // Ensure output directory exists
+        await fs_extra_1.default.ensureDir(path_1.default.dirname(filePath));
         await fs_extra_1.default.writeFile(filePath, content);
         spinner.succeed(chalk_1.default.green(`✨ Generated ${fileName}`));
         console.log(chalk_1.default.cyan(`📁 Location: ${filePath}`));
+        logger_1.logger.success('Code generated successfully', { type, fileName, path: filePath });
     }
     catch (error) {
-        spinner.fail(chalk_1.default.red(`Failed to generate: ${error}`));
+        spinner.fail(chalk_1.default.red('Failed to generate code'));
+        if (error instanceof types_1.ValidationError) {
+            error.errors.forEach((err) => console.log(chalk_1.default.red(`  • ${err}`)));
+        }
+        else {
+            console.log(chalk_1.default.red(`  • ${error.message || error}`));
+        }
+        logger_1.logger.error('Code generation failed', error);
     }
 }
 function generateReactComponent(name) {

@@ -4,53 +4,95 @@ import fs from 'fs-extra';
 import path from 'path';
 import { execSync } from 'child_process';
 import { getTemplate } from '../templates';
+import { CreateCommandOptions, ProjectType, ValidationError } from '../types';
+import { logger } from '../utils/logger';
+import { Validator } from '../utils/validator';
 
-export async function createCommand(type: string, name: string, options: any) {
+export async function createCommand(type: string, name: string, options: CreateCommandOptions) {
   const spinner = ora(`Creating ${type} project: ${name}`).start();
 
   try {
-    const projectPath = path.join(process.cwd(), name);
+    logger.info('Create command initiated', { type, name, options });
+
+    // Validate project name
+    const nameValidation = Validator.validateProjectName(name);
+    if (!nameValidation.valid) {
+      spinner.fail(chalk.red('Invalid project name'));
+      nameValidation.errors.forEach((error) => console.log(chalk.red(`  • ${error}`)));
+      logger.error('Project name validation failed', new Error(nameValidation.errors.join(', ')));
+      return;
+    }
+
+    // Show warnings if any
+    if (nameValidation.warnings.length > 0) {
+      nameValidation.warnings.forEach((warning) => {
+        console.log(chalk.yellow(`  ⚠️  ${warning}`));
+      });
+    }
+
+    // Sanitize the name
+    const sanitizedName = Validator.sanitizeFileName(name);
+    logger.debug('Project name sanitized', { original: name, sanitized: sanitizedName });
+
+    const projectPath = path.join(process.cwd(), sanitizedName);
 
     if (await fs.pathExists(projectPath) && !options.force) {
-      spinner.fail(chalk.red(`Directory ${name} already exists. Use --force to overwrite.`));
+      spinner.fail(chalk.red(`Directory ${sanitizedName} already exists. Use --force to overwrite.`));
+      logger.warn('Project directory already exists', { path: projectPath });
+      return;
+    }
+
+    // Validate project type
+    const validTypes: ProjectType[] = ['react', 'node', 'express', 'next', 'vue', 'python'];
+    if (!validTypes.includes(type.toLowerCase() as ProjectType)) {
+      spinner.fail(chalk.red(`Unknown project type: ${type}`));
+      console.log(chalk.yellow('\nValid types:'));
+      validTypes.forEach((t) => console.log(chalk.gray(`  • ${t}`)));
+      logger.error('Invalid project type', new Error(`Unknown type: ${type}`));
       return;
     }
 
     await fs.ensureDir(projectPath);
+    logger.debug('Project directory created', { path: projectPath });
 
     switch (type.toLowerCase()) {
       case 'react':
-        await createReactProject(projectPath, name, options);
+        await createReactProject(projectPath, sanitizedName, options);
         break;
       case 'node':
-        await createNodeProject(projectPath, name, options);
+        await createNodeProject(projectPath, sanitizedName, options);
         break;
       case 'express':
-        await createExpressProject(projectPath, name, options);
+        await createExpressProject(projectPath, sanitizedName, options);
         break;
       case 'next':
-        await createNextProject(projectPath, name, options);
+        await createNextProject(projectPath, sanitizedName, options);
         break;
       case 'vue':
-        await createVueProject(projectPath, name, options);
+        await createVueProject(projectPath, sanitizedName, options);
         break;
       case 'python':
-        await createPythonProject(projectPath, name, options);
+        await createPythonProject(projectPath, sanitizedName, options);
         break;
-      default:
-        spinner.fail(chalk.red(`Unknown project type: ${type}`));
-        return;
     }
 
-    spinner.succeed(chalk.green(`✨ Successfully created ${type} project: ${name}`));
-    
+    spinner.succeed(chalk.green(`✨ Successfully created ${type} project: ${sanitizedName}`));
+    logger.success('Project created successfully', { type, name: sanitizedName });
+
     console.log('\n' + chalk.cyan('📦 Next steps:'));
-    console.log(chalk.gray(`   cd ${name}`));
+    console.log(chalk.gray(`   cd ${sanitizedName}`));
     console.log(chalk.gray('   npm install'));
     console.log(chalk.gray('   npm run dev'));
-    
-  } catch (error) {
-    spinner.fail(chalk.red(`Failed to create project: ${error}`));
+  } catch (error: any) {
+    spinner.fail(chalk.red('Failed to create project'));
+
+    if (error instanceof ValidationError) {
+      error.errors.forEach((err) => console.log(chalk.red(`  • ${err}`)));
+    } else {
+      console.log(chalk.red(`  • ${error.message || error}`));
+    }
+
+    logger.error('Project creation failed', error);
   }
 }
 

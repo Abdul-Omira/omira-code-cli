@@ -11,7 +11,9 @@ const boxen_1 = __importDefault(require("boxen"));
 const create_1 = require("./create");
 const generate_1 = require("./generate");
 const ai_1 = require("./ai");
+const logger_1 = require("../utils/logger");
 async function interactiveMode() {
+    logger_1.logger.info('Interactive mode started');
     console.log((0, boxen_1.default)(gradient_string_1.default.pastel('Welcome to OMIRA Code Interactive Mode'), {
         padding: 1,
         margin: 1,

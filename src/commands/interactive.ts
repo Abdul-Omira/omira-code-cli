@@ -5,8 +5,11 @@ import boxen from 'boxen';
 import { createCommand } from './create';
 import { generateCommand } from './generate';
 import { aiCommand } from './ai';
+import { logger } from '../utils/logger';
 
 export async function interactiveMode() {
+  logger.info('Interactive mode started');
+
   console.log(
     boxen(
       gradient.pastel('Welcome to OMIRA Code Interactive Mode'),

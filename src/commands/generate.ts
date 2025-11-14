@@ -2,34 +2,85 @@ import chalk from 'chalk';
 import ora from 'ora';
 import fs from 'fs-extra';
 import path from 'path';
+import { GenerateCommandOptions, GenerationType, ValidationError } from '../types';
+import { logger } from '../utils/logger';
+import { Validator } from '../utils/validator';
+import { moderationService } from '../services/moderation.service';
 
-export async function generateCommand(type: string, options: any) {
+export async function generateCommand(type: string, options: GenerateCommandOptions) {
   const spinner = ora(`Generating ${type}...`).start();
 
   try {
-    const name = options.name || `Generated${type}`;
+    logger.info('Generate command initiated', { type, options });
+
+    // Validate generation type
+    const validTypes: GenerationType[] = [
+      'component',
+      'hook',
+      'api',
+      'service',
+      'model',
+      'test',
+      'dockerfile',
+      'ci',
+    ];
+
+    if (!validTypes.includes(type.toLowerCase() as GenerationType)) {
+      spinner.fail(chalk.red(`Unknown generation type: ${type}`));
+      console.log(chalk.yellow('\nValid types:'));
+      validTypes.forEach((t) => console.log(chalk.gray(`  • ${t}`)));
+      logger.error('Invalid generation type', new Error(`Unknown type: ${type}`));
+      return;
+    }
+
+    const name = options.name || `Generated${type.charAt(0).toUpperCase() + type.slice(1)}`;
     const outputPath = options.output || process.cwd();
+
+    // Validate name if provided
+    if (options.name) {
+      const nameValidation = Validator.validateProjectName(options.name);
+      if (!nameValidation.valid) {
+        spinner.fail(chalk.red('Invalid name'));
+        nameValidation.errors.forEach((error) => console.log(chalk.red(`  • ${error}`)));
+        logger.error('Name validation failed', new Error(nameValidation.errors.join(', ')));
+        return;
+      }
+    }
+
+    // Validate output path
+    if (options.output) {
+      const pathValidation = Validator.validateFilePath(options.output);
+      if (!pathValidation.valid) {
+        spinner.fail(chalk.red('Invalid output path'));
+        pathValidation.errors.forEach((error) => console.log(chalk.red(`  • ${error}`)));
+        logger.error('Output path validation failed', new Error(pathValidation.errors.join(', ')));
+        return;
+      }
+    }
+
+    // Sanitize name
+    const sanitizedName = Validator.sanitizeFileName(name);
 
     let content: string;
 
     switch (type.toLowerCase()) {
       case 'component':
-        content = generateReactComponent(name);
+        content = generateReactComponent(sanitizedName);
         break;
       case 'api':
-        content = generateAPIEndpoint(name);
+        content = generateAPIEndpoint(sanitizedName);
         break;
       case 'hook':
-        content = generateReactHook(name);
+        content = generateReactHook(sanitizedName);
         break;
       case 'service':
-        content = generateService(name);
+        content = generateService(sanitizedName);
         break;
       case 'model':
-        content = generateModel(name);
+        content = generateModel(sanitizedName);
         break;
       case 'test':
-        content = generateTest(name);
+        content = generateTest(sanitizedName);
         break;
       case 'dockerfile':
         content = generateDockerfile();
@@ -38,8 +89,16 @@ export async function generateCommand(type: string, options: any) {
         content = generateCIConfig();
         break;
       default:
+        // This should never happen due to earlier validation
         spinner.fail(chalk.red(`Unknown generation type: ${type}`));
         return;
+    }
+
+    // Moderate generated code for safety
+    const moderationResult = moderationService.moderateGeneratedCode(content);
+    if (moderationResult.severity && moderationResult.severity === 'high') {
+      console.log(chalk.yellow(`\n⚠️  Warning: ${moderationResult.reason}`));
+      logger.warn('Generated code flagged', { type, reason: moderationResult.reason });
     }
 
     if (options.dryRun) {
@@ -47,18 +106,30 @@ export async function generateCommand(type: string, options: any) {
       console.log(chalk.gray('─'.repeat(50)));
       console.log(content);
       console.log(chalk.gray('─'.repeat(50)));
+      logger.debug('Dry run completed', { type, contentLength: content.length });
       return;
     }
 
-    const fileName = getFileName(type, name);
+    const fileName = getFileName(type, sanitizedName);
     const filePath = path.join(outputPath, fileName);
+
+    // Ensure output directory exists
+    await fs.ensureDir(path.dirname(filePath));
 
     await fs.writeFile(filePath, content);
     spinner.succeed(chalk.green(`✨ Generated ${fileName}`));
     console.log(chalk.cyan(`📁 Location: ${filePath}`));
+    logger.success('Code generated successfully', { type, fileName, path: filePath });
+  } catch (error: any) {
+    spinner.fail(chalk.red('Failed to generate code'));
 
-  } catch (error) {
-    spinner.fail(chalk.red(`Failed to generate: ${error}`));
+    if (error instanceof ValidationError) {
+      error.errors.forEach((err) => console.log(chalk.red(`  • ${err}`)));
+    } else {
+      console.log(chalk.red(`  • ${error.message || error}`));
+    }
+
+    logger.error('Code generation failed', error);
   }
 }
 
