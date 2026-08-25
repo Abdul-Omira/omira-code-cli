@@ -51,7 +51,7 @@ async function createCommand(type, name, options) {
         spinner.fail(chalk_1.default.red(`Failed to create project: ${error}`));
     }
 }
-async function createReactProject(projectPath, name, options) {
+async function createReactProject(projectPath, name, _options) {
     const packageJson = {
         name,
         version: '1.0.0',
@@ -161,7 +161,7 @@ async function createNodeProject(projectPath, name, options) {
         await fs_extra_1.default.writeFile(path_1.default.join(projectPath, 'index.js'), `console.log('Hello from ${name}!');`);
     }
 }
-async function createExpressProject(projectPath, name, options) {
+async function createExpressProject(projectPath, name, _options) {
     const packageJson = {
         name,
         version: '1.0.0',
@@ -217,19 +217,19 @@ app.listen(PORT, () => {
 });`;
     await fs_extra_1.default.writeFile(path_1.default.join(srcDir, 'server.ts'), serverContent);
 }
-async function createNextProject(projectPath, name, options) {
+async function createNextProject(projectPath, name, _options) {
     (0, child_process_1.execSync)(`npx create-next-app@latest ${name} --typescript --tailwind --app --no-git`, {
         cwd: path_1.default.dirname(projectPath),
         stdio: 'inherit',
     });
 }
-async function createVueProject(projectPath, name, options) {
+async function createVueProject(projectPath, name, _options) {
     (0, child_process_1.execSync)(`npm create vue@latest ${name}`, {
         cwd: path_1.default.dirname(projectPath),
         stdio: 'inherit',
     });
 }
-async function createPythonProject(projectPath, name, options) {
+async function createPythonProject(projectPath, name, _options) {
     const requirements = `fastapi==0.104.1
 uvicorn==0.24.0
 pydantic==2.5.0

@@ -6,7 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.testCommand = testCommand;
 const chalk_1 = __importDefault(require("chalk"));
 const ora_1 = __importDefault(require("ora"));
-async function testCommand(path = '.', options) {
+async function testCommand(_path = '.', options) {
     const spinner = (0, ora_1.default)('Running tests...').start();
     try {
         if (options.generate) {

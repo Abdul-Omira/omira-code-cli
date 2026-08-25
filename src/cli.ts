@@ -14,15 +14,6 @@ import { aiCommand } from './commands/ai';
 
 const program = new Command();
 
-console.log(
-  gradient.pastel.multiline(
-    figlet.textSync('OMIRA Code', {
-      font: 'ANSI Shadow',
-      horizontalLayout: 'fitted',
-    })
-  )
-);
-
 program
   .name('omira')
   .description(chalk.cyan('🚀 OMIRA Code - Advanced CLI for developers'))
@@ -101,8 +92,21 @@ ${chalk.cyan('Documentation:')} https://github.com/omira/code-cli
 ${chalk.green('Report issues:')} https://github.com/omira/code-cli/issues
 `);
 
-program.parse(process.argv);
+export { program };
 
-if (!process.argv.slice(2).length) {
-  interactiveMode();
+if (require.main === module) {
+  console.log(
+    gradient.pastel.multiline(
+      figlet.textSync('OMIRA Code', {
+        font: 'ANSI Shadow',
+        horizontalLayout: 'fitted',
+      })
+    )
+  );
+
+  program.parse(process.argv);
+
+  if (!process.argv.slice(2).length) {
+    interactiveMode();
+  }
 }

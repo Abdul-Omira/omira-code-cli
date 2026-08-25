@@ -1,7 +1,7 @@
 import chalk from 'chalk';
 import ora from 'ora';
 
-export async function analyzeCommand(path: string = '.', options: any) {
+export async function analyzeCommand(_path: string = '.', options: any) {
   const spinner = ora('Analyzing code...').start();
 
   try {

@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.program = void 0;
 const commander_1 = require("commander");
 const chalk_1 = __importDefault(require("chalk"));
 const figlet_1 = __importDefault(require("figlet"));
@@ -16,10 +17,7 @@ const test_1 = require("./commands/test");
 const interactive_1 = require("./commands/interactive");
 const ai_1 = require("./commands/ai");
 const program = new commander_1.Command();
-console.log(gradient_string_1.default.pastel.multiline(figlet_1.default.textSync('OMIRA Code', {
-    font: 'ANSI Shadow',
-    horizontalLayout: 'fitted',
-})));
+exports.program = program;
 program
     .name('omira')
     .description(chalk_1.default.cyan('🚀 OMIRA Code - Advanced CLI for developers'))
@@ -89,8 +87,14 @@ ${chalk_1.default.yellow('Examples:')}
 ${chalk_1.default.cyan('Documentation:')} https://github.com/omira/code-cli
 ${chalk_1.default.green('Report issues:')} https://github.com/omira/code-cli/issues
 `);
-program.parse(process.argv);
-if (!process.argv.slice(2).length) {
-    (0, interactive_1.interactiveMode)();
+if (require.main === module) {
+    console.log(gradient_string_1.default.pastel.multiline(figlet_1.default.textSync('OMIRA Code', {
+        font: 'ANSI Shadow',
+        horizontalLayout: 'fitted',
+    })));
+    program.parse(process.argv);
+    if (!process.argv.slice(2).length) {
+        (0, interactive_1.interactiveMode)();
+    }
 }
 //# sourceMappingURL=cli.js.map

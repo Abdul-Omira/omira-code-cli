@@ -6,7 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.analyzeCommand = analyzeCommand;
 const chalk_1 = __importDefault(require("chalk"));
 const ora_1 = __importDefault(require("ora"));
-async function analyzeCommand(path = '.', options) {
+async function analyzeCommand(_path = '.', options) {
     const spinner = (0, ora_1.default)('Analyzing code...').start();
     try {
         // Placeholder for code analysis logic

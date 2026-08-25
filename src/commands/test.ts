@@ -1,7 +1,7 @@
 import chalk from 'chalk';
 import ora from 'ora';
 
-export async function testCommand(path: string = '.', options: any) {
+export async function testCommand(_path: string = '.', options: any) {
   const spinner = ora('Running tests...').start();
 
   try {

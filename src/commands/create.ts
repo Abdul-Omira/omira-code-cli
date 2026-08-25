@@ -3,7 +3,6 @@ import ora from 'ora';
 import fs from 'fs-extra';
 import path from 'path';
 import { execSync } from 'child_process';
-import { getTemplate } from '../templates';
 
 export async function createCommand(type: string, name: string, options: any) {
   const spinner = ora(`Creating ${type} project: ${name}`).start();
@@ -54,7 +53,7 @@ export async function createCommand(type: string, name: string, options: any) {
   }
 }
 
-async function createReactProject(projectPath: string, name: string, options: any) {
+async function createReactProject(projectPath: string, name: string, _options: any) {
   const packageJson = {
     name,
     version: '1.0.0',
@@ -183,7 +182,7 @@ async function createNodeProject(projectPath: string, name: string, options: any
   }
 }
 
-async function createExpressProject(projectPath: string, name: string, options: any) {
+async function createExpressProject(projectPath: string, name: string, _options: any) {
   const packageJson = {
     name,
     version: '1.0.0',
@@ -244,21 +243,21 @@ app.listen(PORT, () => {
   await fs.writeFile(path.join(srcDir, 'server.ts'), serverContent);
 }
 
-async function createNextProject(projectPath: string, name: string, options: any) {
+async function createNextProject(projectPath: string, name: string, _options: any) {
   execSync(`npx create-next-app@latest ${name} --typescript --tailwind --app --no-git`, {
     cwd: path.dirname(projectPath),
     stdio: 'inherit',
   });
 }
 
-async function createVueProject(projectPath: string, name: string, options: any) {
+async function createVueProject(projectPath: string, name: string, _options: any) {
   execSync(`npm create vue@latest ${name}`, {
     cwd: path.dirname(projectPath),
     stdio: 'inherit',
   });
 }
 
-async function createPythonProject(projectPath: string, name: string, options: any) {
+async function createPythonProject(projectPath: string, name: string, _options: any) {
   const requirements = `fastapi==0.104.1
 uvicorn==0.24.0
 pydantic==2.5.0
